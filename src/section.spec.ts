@@ -359,6 +359,16 @@ test("svg from html is valid in xhtml", () => {
   expect(sect).toMatch(/<p\s+xmlns="http:\/\/www.w3.org\/1999\/xhtml">text/);
 });
 
+test("noscript holds elements", () => {
+  const sect = section({
+    title: "title",
+    content: "<noscript><p>text</p></noscript>",
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<noscript><p>text</p></noscript>");
+});
+
 test("characters xml forbids are dropped", () => {
   const sect = section({
     title: "ti\x01tle",

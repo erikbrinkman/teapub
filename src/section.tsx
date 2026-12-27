@@ -191,7 +191,8 @@ class Converter {
     attributes: Record<string, string>,
   ): boolean {
     const searchSrc = decodeSrc(attributes.src);
-    const src = this.remapping.get(searchSrc);
+    const src =
+      this.remapping.get(attributes.src ?? "") ?? this.remapping.get(searchSrc);
     if (src !== undefined) {
       attributes.src = src;
     } else if (this.missingImage === "error") {

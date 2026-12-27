@@ -174,8 +174,8 @@ export async function render({
   let tIdx = 0;
   for (const [name, data] of fonts) {
     const id = `font_${tIdx++}`;
-    const href = `fonts/${name}`;
-    oebps.file(href, data, { binary: true });
+    oebps.file(`fonts/${name}`, data, { binary: true });
+    const href = `fonts/${name.split("/").map(encodeURIComponent).join("/")}`;
     manifestItems.push({ id, href, mediaType: "font/woff2", spine: false });
   }
 

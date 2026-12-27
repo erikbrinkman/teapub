@@ -73,6 +73,18 @@ test("emits an epub 3 nav document and reproducible dcterms:modified", async () 
   expect(first).toEqual(second);
 });
 
+test("font names are encoded in the manifest", async () => {
+  const buff = await render({
+    title: "Fonts",
+    sections: [{ title: "s", content: "<p>text</p>" }],
+    fonts: new Map([["My Font.woff2", new Uint8Array([1])]]),
+  });
+  const zip = await JsZip.loadAsync(buff);
+  const opf = await zip.file("OEBPS/content.opf")?.async("string");
+  expect(opf).toContain(`href="fonts/My%20Font.woff2"`);
+  expect(zip.file("OEBPS/fonts/My Font.woff2")).not.toBeNull();
+});
+
 test("frame manifest entry is a valid xhtml item", async () => {
   const frame = `<!doctype html><html><head></head><body><p>f</p></body></html>`;
   const buff = await render({

@@ -145,6 +145,24 @@ const allowedTags = new Set([
   "var",
 ]);
 
+/**
+ * html elements dropped along with everything in them
+ *
+ * These are the elements browsers hide by default that can hold content, from
+ * https://html.spec.whatwg.org/multipage/rendering.html#hidden-elements
+ */
+const hiddenTags = new Set([
+  "datalist",
+  "noembed",
+  "noframes",
+  // rp is on that list, but is kept because ruby and rt are unwrapped, leaving
+  // its parentheses as the only thing separating the annotation from the text
+  "script",
+  "style",
+  "template",
+  "title",
+]);
+
 /** decode a percent-encoded src, tolerating malformed encoding and absence */
 function decodeSrc(src: string | undefined): string {
   // an absent src normalizes to "" so it flows through the missingImage policy
@@ -221,6 +239,10 @@ class Converter {
       // don't modify foreign content (svg, mathml) as we assume everything is valid
       const isForeign =
         inForeign || node.nodeName === "svg" || node.nodeName === "math";
+      // foreign content keeps its elements, so readers already hide these there
+      if (!isForeign && hiddenTags.has(node.nodeName)) {
+        return null;
+      }
       const attributes = Object.fromEntries(
         node.attrs
           .filter(({ name }) => isForeign || allowedAttributes.has(name))

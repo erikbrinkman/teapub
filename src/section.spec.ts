@@ -238,8 +238,81 @@ test("filtered tags", () => {
     remapping: new Map(),
     missingImage: "error",
   });
+  expect(sect).toContain("<body />");
   expect(sect).not.toContain("script");
-  expect(sect).toContain("I have secret text");
+  expect(sect).not.toContain("I have secret text");
+});
+
+test.each([
+  "datalist",
+  "noembed",
+  "noframes",
+  "script",
+  "style",
+  "template",
+  "title",
+])("%s is dropped with its content", (tag) => {
+  const sect = section({
+    title: "title",
+    content: `<div>before<${tag}><option>secret</option></${tag}>after</div>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<div>beforeafter</div>");
+});
+
+test("head of a full document isn't chapter text", () => {
+  const sect = section({
+    title: "title",
+    content: `<!doctype html><html><head><meta charset="utf-8"><title>secret</title><style>p > b { color: red }</style></head><body><p>text</p></body></html>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<body><p>text</p></body>");
+});
+
+test("noscript keeps its text but not its styles", () => {
+  const sect = section({
+    title: "title",
+    content: "<noscript><style>p { color: red }</style><p>text</p></noscript>",
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<noscript><p>text</p></noscript>");
+});
+
+test("ruby keeps its parentheses", () => {
+  const sect = section({
+    title: "title",
+    content: "<ruby>base<rp>(</rp><rt>above</rt><rp>)</rp></ruby>",
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<body>base(above)</body>");
+});
+
+test("svg keeps its styles and title", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg><title>name</title><style>g > .dot { fill: red }</style><g><circle class="dot" /></g></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain(
+    "<title>name</title><style>g > .dot { fill: red }</style><g>",
+  );
+});
+
+test("math keeps its annotation as an element", () => {
+  const sect = section({
+    title: "title",
+    content: `<math><semantics><mi>x</mi><annotation>source</annotation></semantics></math>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain(
+    "<semantics><mi>x</mi><annotation>source</annotation></semantics>",
+  );
 });
 
 test("invalid tag unwraps", () => {

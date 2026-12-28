@@ -303,6 +303,81 @@ test("svg keeps its styles and title", () => {
   );
 });
 
+test("svg drops its scripts", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg><script>secret()</script><circle r="1" /><foreignObject><script>secret()</script><p>text</p></foreignObject></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<circle");
+  expect(sect).toContain("text</p>");
+  expect(sect).not.toContain("script");
+  expect(sect).not.toContain("secret");
+});
+
+test("svg and math drop their event handlers", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg onload="secret()" ONCLICK="secret()"><circle r="1" onClick="secret()" /><foreignObject><p class="kept" onclick="secret()">text</p></foreignObject></svg><math><mi onclick="secret()">x</mi></math>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toMatch(/<circle\s+r="1" \/>/);
+  expect(sect).toContain(`class="kept"`);
+  expect(sect).toContain("<mi>x</mi>");
+  expect(sect).not.toMatch(/onload|onclick|secret/i);
+});
+
+test("characters xml forbids can't hide scripts or handlers", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg \x01onload="secret()"><scr\x01ipt>secret()</scr\x01ipt><circle r="1" /></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<circle");
+  expect(sect).not.toMatch(/onload|script|secret/);
+});
+
+test.each(["onclick", "ONCLICK", " onclick", "&#1;onclick", "o&#xfffe;nclick"])(
+  "svg drops animations of the handler %j",
+  (name) => {
+    const sect = section({
+      title: "title",
+      content: `<svg><set attributeName="${name}" to="secret()" /><animate attributeName="${name}" values="secret()" /><circle r="1" /></svg>`,
+      remapping: new Map(),
+      missingImage: "error",
+    });
+    expect(sect).toContain("<circle");
+    expect(sect).not.toMatch(/<set|<animate|secret/);
+  },
+);
+
+test("frames in svg drop their srcdoc", () => {
+  const props = {
+    title: "title",
+    content: `<svg><foreignObject><iframe src="frame" SRCDOC="<script>secret()</script>"></iframe></foreignObject><set attributeName="srcdoc" to="secret()" /></svg>`,
+    remapping: new Map<string, string>(),
+  };
+  const remapping = new Map([["frame", "remapped"]]);
+  const sect = section({ ...props, remapping, missingImage: "error" });
+  expect(sect).toMatch(/<iframe\s+src="remapped"/);
+  expect(sect).not.toMatch(/srcdoc|secret/i);
+  expect(() => section({ ...props, missingImage: "error" })).toThrow();
+});
+
+test("svg keeps ordinary animations", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg><set attributeName="opacity" to="0" /><animate attributeName="r" values="1;2" /></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toMatch(/<set\s+attributeName="opacity"\s+to="0" \/>/);
+  expect(sect).toMatch(/<animate\s+attributeName="r"\s+values="1;2" \/>/);
+});
+
 test("math keeps its annotation as an element", () => {
   const sect = section({
     title: "title",

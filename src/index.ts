@@ -46,6 +46,10 @@ export interface Section {
    *
    * Illegal tags and attributes will be removed. Images will be looked up in
    * the images mapping.
+   *
+   * Scripts, event handlers, and `javascript:` links are removed on a
+   * best-effort basis, so untrusted html should go through a dedicated
+   * sanitizer first.
    */
   readonly content: string;
   /** The title of the section to be included in the table of contents */

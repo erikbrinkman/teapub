@@ -166,6 +166,9 @@ const hiddenTags = new Set([
 /** attributes that hold scripts, or a page that can */
 const scriptAttribute = /^(on|srcdoc$)/i;
 
+/** attributes that hold a url, with any prefix */
+const urlAttribute = /^(.*:)?(action|data|formaction|href|src)$/;
+
 /** decode a percent-encoded src, tolerating malformed encoding and absence */
 function decodeSrc(src: string | undefined): string {
   // an absent src normalizes to "" so it flows through the missingImage policy
@@ -184,6 +187,22 @@ function squeeze(value: string | undefined): string {
   return stripInvalid(value ?? "")
     .replace(/\s/g, "")
     .toLowerCase();
+}
+
+/** whether a value is a url that runs a script */
+function isScriptUrl(value: string | undefined): boolean {
+  return squeeze(value).startsWith("javascript:");
+}
+
+/** whether an svg animation sets a script attribute or a script url */
+function animatesScript(attributes: Record<string, string>): boolean {
+  const target = squeeze(attributes.attributeName);
+  const { to, from, by, values = "" } = attributes;
+  return (
+    scriptAttribute.test(target) ||
+    (urlAttribute.test(target) &&
+      [to, from, by, ...values.split(";")].some(isScriptUrl))
+  );
 }
 
 function findClosest(
@@ -273,11 +292,7 @@ class Converter {
             value,
           ]),
       );
-      // animations can set these attributes too
-      if (
-        isForeign &&
-        scriptAttribute.test(squeeze(attributes.attributeName))
-      ) {
+      if (isForeign && animatesScript(attributes)) {
         return null;
       }
       // html infers the namespace of svg and mathml, but xhtml doesn't
@@ -293,6 +308,13 @@ class Converter {
         if (!this.remapSrc(tag, attributes)) {
           // missingImage === "remove"
           return null;
+        }
+      }
+
+      // remapping comes first because it can replace a script url
+      for (const [name, value] of Object.entries(attributes)) {
+        if (urlAttribute.test(name) && isScriptUrl(value)) {
+          delete attributes[name];
         }
       }
 

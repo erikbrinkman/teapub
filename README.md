@@ -86,6 +86,11 @@ const buffer = await render({
 });
 ```
 
+Section content is sanitized on a best-effort basis: scripts, event handlers,
+and `javascript:` links are removed. This isn't a security guarantee, so run
+untrusted html through a dedicated sanitizer first. `frames` and `css` are
+embedded as-is, without any sanitization.
+
 Missing
 -------
 

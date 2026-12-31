@@ -378,6 +378,79 @@ test("svg keeps ordinary animations", () => {
   expect(sect).toMatch(/<animate\s+attributeName="r"\s+values="1;2" \/>/);
 });
 
+test.each([
+  "javascript:secret()",
+  "JavaScript:secret()",
+  " javascript:secret()",
+  "java\tscr\nipt:secret()",
+  "java&#1;script&#xfffe;:secret()",
+])("the link %j is dropped", (url) => {
+  const sect = section({
+    title: "title",
+    content: `<a href="${url}">html</a><svg><a href="${url}" xlink:href="${url}">svg</a><foreignObject><form action="${url}"><button formaction="${url}">button</button></form><object data="${url}">object</object></foreignObject></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<a>html</a>");
+  expect(sect).toContain(">svg</a>");
+  expect(sect).toContain("<button>button</button>");
+  expect(sect).toContain(">object</object>");
+  expect(sect).not.toMatch(/secret|script/i);
+});
+
+test.each(["to", "from", "by", "values"])(
+  "svg drops animations that set a javascript link with %s",
+  (name) => {
+    const sect = section({
+      title: "title",
+      content: `<svg><a><animate attributeName="href" ${name}="java\tscript:secret()" /><set attributeName="xlink:href" ${name}="JAVASCRIPT:secret()" />text</a></svg>`,
+      remapping: new Map(),
+      missingImage: "error",
+    });
+    expect(sect).toContain("<a>text</a>");
+  },
+);
+
+test("svg drops animations with a javascript link among their values", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg><a><animate attributeName="href" values="#a; javascript:secret()" />text</a></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<a>text</a>");
+});
+
+test("ordinary links are kept", () => {
+  const sect = section({
+    title: "title",
+    content: `<a href="https://example.com/javascript:">web</a><a href="javascript.html" title="javascript: a guide">relative</a><svg><a xlink:href="#id"><animate attributeName="href" values="#a;#b" /></a></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain(`href="https://example.com/javascript:"`);
+  expect(sect).toContain(`href="javascript.html"`);
+  expect(sect).toContain(`title="javascript: a guide"`);
+  expect(sect).toContain(`xlink:href="#id"`);
+  expect(sect).toContain(`values="#a;#b"`);
+});
+
+test("a javascript src follows the image policy", () => {
+  const props = {
+    title: "title",
+    content: `<img src="javascript:image" alt="text" />`,
+    remapping: new Map<string, string>(),
+  };
+  const remapping = new Map([["javascript:image", "remapped"]]);
+  expect(section({ ...props, remapping, missingImage: "error" })).toContain(
+    `src="remapped"`,
+  );
+  expect(() => section({ ...props, missingImage: "error" })).toThrow();
+  expect(section({ ...props, missingImage: "remove" })).not.toContain("<img");
+  const ignored = section({ ...props, missingImage: "ignore" });
+  expect(ignored).toMatch(/<img\s+alt="text" \/>/);
+});
+
 test("math keeps its annotation as an element", () => {
   const sect = section({
     title: "title",

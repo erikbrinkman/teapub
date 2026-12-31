@@ -2,7 +2,7 @@ import leven from "leven";
 import { type DefaultTreeAdapterMap, parseFragment } from "parse5";
 import { type ComponentChild, h, type VNode } from "preact";
 import type { LangCode } from "./types.js";
-import { renderToXml, xmlHeader } from "./utils.js";
+import { renderToXml, stripInvalid, xmlHeader } from "./utils.js";
 
 type Node = DefaultTreeAdapterMap["node"];
 
@@ -163,6 +163,9 @@ const hiddenTags = new Set([
   "title",
 ]);
 
+/** attributes that hold scripts, or a page that can */
+const scriptAttribute = /^(on|srcdoc$)/i;
+
 /** decode a percent-encoded src, tolerating malformed encoding and absence */
 function decodeSrc(src: string | undefined): string {
   // an absent src normalizes to "" so it flows through the missingImage policy
@@ -174,6 +177,13 @@ function decodeSrc(src: string | undefined): string {
     // malformed percent-encoding (e.g. a bare `%`) — use the literal value
     return src;
   }
+}
+
+/** normalize an attribute value so scripts can't be disguised */
+function squeeze(value: string | undefined): string {
+  return stripInvalid(value ?? "")
+    .replace(/\s/g, "")
+    .toLowerCase();
 }
 
 function findClosest(
@@ -236,21 +246,40 @@ class Converter {
       // this silly trick is necessary to remove Elements first because the
       // default typings don't fit a proper discriminant union
 
+      // rendering strips these later, which could turn a name into a script's
+      const tag = stripInvalid(node.nodeName);
+
       // don't modify foreign content (svg, mathml) as we assume everything is valid
-      const isForeign =
-        inForeign || node.nodeName === "svg" || node.nodeName === "math";
+      const isForeign = inForeign || tag === "svg" || tag === "math";
       // foreign content keeps its elements, so readers already hide these there
-      if (!isForeign && hiddenTags.has(node.nodeName)) {
+      if (!isForeign && hiddenTags.has(tag)) {
+        return null;
+      }
+      // the manifest never marks chapters as scripted, so scripts can't stay,
+      // unlike styles, which drawings need to look right
+      if (tag === "script") {
         return null;
       }
       const attributes = Object.fromEntries(
         node.attrs
-          .filter(({ name }) => isForeign || allowedAttributes.has(name))
+          .map((attr) => ({ ...attr, name: stripInvalid(attr.name) }))
+          .filter(({ name }) =>
+            isForeign
+              ? !scriptAttribute.test(name)
+              : allowedAttributes.has(name),
+          )
           .map(({ name, prefix, value }) => [
             prefix ? `${prefix}:${name}` : name,
             value,
           ]),
       );
+      // animations can set these attributes too
+      if (
+        isForeign &&
+        scriptAttribute.test(squeeze(attributes.attributeName))
+      ) {
+        return null;
+      }
       // html infers the namespace of svg and mathml, but xhtml doesn't
       if (node.namespaceURI !== parentNs) {
         attributes.xmlns = node.namespaceURI;
@@ -260,8 +289,8 @@ class Converter {
       }
 
       // remap images and frames
-      if (node.nodeName === "img" || node.nodeName === "iframe") {
-        if (!this.remapSrc(node.nodeName, attributes)) {
+      if (tag === "img" || tag === "iframe") {
+        if (!this.remapSrc(tag, attributes)) {
           // missingImage === "remove"
           return null;
         }
@@ -270,12 +299,12 @@ class Converter {
       const children = node.childNodes.map((child) =>
         this.convert(child, isForeign, node.namespaceURI),
       );
-      if (!isForeign && !allowedTags.has(node.nodeName)) {
+      if (!isForeign && !allowedTags.has(tag)) {
         // remove node but keep children
         return <>{children}</>;
       } else {
         // svg names like linearGradient are case sensitive in xhtml
-        return h(node.nodeName, attributes, children);
+        return h(tag, attributes, children);
       }
     } else if (
       node.nodeName === "#comment" ||

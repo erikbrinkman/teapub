@@ -336,10 +336,49 @@ test("math nested in content", () => {
     missingImage: "error",
   });
   expect(sect).toContain("<p>");
-  expect(sect).toContain("<math>");
+  expect(sect).toMatch(
+    /<math\s+xmlns="http:\/\/www.w3.org\/1998\/Math\/MathML">/,
+  );
   expect(sect).toContain("<mi>x</mi>");
   expect(sect).toContain("The formula is");
   expect(sect).toContain("here");
+});
+
+test("svg from html is valid in xhtml", () => {
+  const sect = section({
+    title: "title",
+    content: `<svg><linearGradient id="g" /><use xlink:href="#g" /><foreignObject><p>text</p></foreignObject></svg>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toMatch(/<svg\s+xmlns="http:\/\/www.w3.org\/2000\/svg">/);
+  expect(sect).toContain("<linearGradient");
+  expect(sect).toContain("<foreignObject>");
+  expect(sect).toContain(`xlink:href="#g"`);
+  expect(sect).toContain(`xmlns:xlink="http://www.w3.org/1999/xlink"`);
+  expect(sect).toMatch(/<p\s+xmlns="http:\/\/www.w3.org\/1999\/xhtml">text/);
+});
+
+test("characters xml forbids are dropped", () => {
+  const sect = section({
+    title: "ti\x01tle",
+    content: `<p title="a\x02b">page\fbreak \u{1f389}</p>`,
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<title>title</title>");
+  expect(sect).toContain(`title="ab"`);
+  expect(sect).toContain("pagebreak \u{1f389}");
+});
+
+test("text can't hold a literal cdata end", () => {
+  const sect = section({
+    title: "title",
+    content: "<pre>x[y[0]]&gt;1 ]]\x01&gt;</pre>",
+    remapping: new Map(),
+    missingImage: "error",
+  });
+  expect(sect).toContain("<pre>x[y[0]]&gt;1 ]]&gt;</pre>");
 });
 
 test("full document", () => {

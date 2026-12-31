@@ -29,6 +29,8 @@ interface Props {
 }
 
 const xhtmlHeader = `<!DOCTYPE html>`;
+const xhtmlNamespace = "http://www.w3.org/1999/xhtml";
+const xlinkNamespace = "http://www.w3.org/1999/xlink";
 const allowedAttributes = new Set([
   "content",
   "alt",
@@ -209,7 +211,7 @@ class Converter {
   }
 
   /** convert node-html-parser node to preact vnode */
-  convert(node: Node, inForeign: boolean): ComponentChild {
+  convert(node: Node, inForeign: boolean, parentNs: string): ComponentChild {
     if ("tagName" in node) {
       // element : process it and children
       // this silly trick is necessary to remove Elements first because the
@@ -221,8 +223,18 @@ class Converter {
       const attributes = Object.fromEntries(
         node.attrs
           .filter(({ name }) => isForeign || allowedAttributes.has(name))
-          .map(({ name, value }) => [name, value]),
+          .map(({ name, prefix, value }) => [
+            prefix ? `${prefix}:${name}` : name,
+            value,
+          ]),
       );
+      // html infers the namespace of svg and mathml, but xhtml doesn't
+      if (node.namespaceURI !== parentNs) {
+        attributes.xmlns = node.namespaceURI;
+      }
+      if (node.attrs.some(({ prefix }) => prefix === "xlink")) {
+        attributes["xmlns:xlink"] = xlinkNamespace;
+      }
 
       // remap images and frames
       if (node.nodeName === "img" || node.nodeName === "iframe") {
@@ -233,13 +245,14 @@ class Converter {
       }
 
       const children = node.childNodes.map((child) =>
-        this.convert(child, isForeign),
+        this.convert(child, isForeign, node.namespaceURI),
       );
-      if (!isForeign && !allowedTags.has(node.nodeName.toLowerCase())) {
+      if (!isForeign && !allowedTags.has(node.nodeName)) {
         // remove node but keep children
         return <>{children}</>;
       } else {
-        return h(node.nodeName.toLowerCase(), attributes, children);
+        // svg names like linearGradient are case sensitive in xhtml
+        return h(node.nodeName, attributes, children);
       }
     } else if (
       node.nodeName === "#comment" ||
@@ -253,7 +266,7 @@ class Converter {
     } else {
       // doc or fragment : iterate over children
       const children = node.childNodes.map((child) =>
-        this.convert(child, inForeign),
+        this.convert(child, inForeign, parentNs),
       );
       return <>{children}</>;
     }
@@ -266,7 +279,11 @@ export function convert(
   remapping: Map<string, string>,
   { missingImage }: { missingImage: MissingImage },
 ): ComponentChild {
-  return new Converter(remapping, missingImage).convert(node, false);
+  return new Converter(remapping, missingImage).convert(
+    node,
+    false,
+    xhtmlNamespace,
+  );
 }
 
 function Section({

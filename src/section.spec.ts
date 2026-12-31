@@ -391,6 +391,16 @@ test("text can't hold a literal cdata end", () => {
   expect(sect).toContain("<pre>x[y[0]]&gt;1 ]]&gt;</pre>");
 });
 
+test("an encoded src matches an encoded key", () => {
+  const sect = section({
+    title: "title",
+    content: `<img src="a%20b.png" />`,
+    remapping: new Map([["a%20b.png", "remapped"]]),
+    missingImage: "error",
+  });
+  expect(sect).toContain(`src="remapped"`);
+});
+
 test("full document", () => {
   const sect = section({
     title: "title",

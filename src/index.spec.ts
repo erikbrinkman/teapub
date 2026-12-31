@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import JsZip from "jszip";
 import { loremIpsum } from "lorem-ipsum";
 import sharp from "sharp";
@@ -69,7 +69,9 @@ test("emits an epub 3 nav document and reproducible dcterms:modified", async () 
   // pin uid so uuid randomness doesn't mask a reproducibility regression
   const optionsWithUid = { ...options, uid: "fixed-uid" };
   const first = await render(optionsWithUid);
+  setSystemTime(new Date("2030-01-01T00:00:00Z"));
   const second = await render(optionsWithUid);
+  setSystemTime();
   expect(first).toEqual(second);
 });
 

@@ -252,5 +252,10 @@ export async function render({
       content: manifestItems,
     }),
   );
+  // zip can't store dates before 1980
+  const date = new Date(Math.max(modified.getTime(), Date.UTC(1980, 0)));
+  for (const file of Object.values(zip.files)) {
+    file.date = date;
+  }
   return await zip.generateAsync({ type: "uint8array" });
 }

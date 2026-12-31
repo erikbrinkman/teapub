@@ -294,7 +294,12 @@ function Section({
   missingImage,
   cssFile,
 }: Props): VNode {
-  const vnodes = convert(parseFragment(content), remapping, { missingImage });
+  const vnodes = convert(
+    // readers may not run scripts, so noscript has to hold real elements
+    parseFragment(content, { scriptingEnabled: false }),
+    remapping,
+    { missingImage },
+  );
   const cssHeader = cssFile ? (
     <link type="text/css" rel="stylesheet" href={cssFile} />
   ) : null;
